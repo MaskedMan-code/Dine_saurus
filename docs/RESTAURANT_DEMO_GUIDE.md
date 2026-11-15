@@ -1,5 +1,10 @@
 # Restaurant demonstration guide
 
+For the V3.1 candidate use [V3_1_RESTAURANT_DEMO.md](V3_1_RESTAURANT_DEMO.md). This older
+checklist records the V3 scope. Both V3 migrations are now present on the live project;
+Read-only verification on 15 November 2026 confirms the V3.1 migrations and active
+`pilot-admin` version 3. The current guide tracks operational acceptance.
+
 ## Prepare a safe demonstration
 
 Use a dedicated development/demo project with synthetic restaurant data. Review/apply the V3
