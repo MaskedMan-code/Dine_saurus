@@ -13,11 +13,19 @@ the recorded versions differ. Confirm definitions and keep an explicit history m
 **Do not blindly run `db push --include-all`, repair production history, or reapply the V3 files
 after V3.1.** The older functions can overwrite newer authorization gates. A trusted operator
 must reconcile the verified history mapping through a reviewed procedure before CLI pushes.
-Alternatively, after approval, apply only the three exact reviewed V3.1 transactions through
-the approved SQL deployment process and record their versions consistently. No history repair
-or SQL deployment was performed by this work.
+The V3.1 transactions are also recorded as deployed, confirmed read-only on 15 November 2026.
+Their local-to-live mapping follows the same timestamp distinction.
 
-## Ordered new migrations
+| Local file | Deployed version/name |
+| --- | --- |
+| `20261110170915_v31_trusted_onboarding.sql` | `20261110182755_v31_trusted_onboarding` |
+| `20261110170918_v31_billing_kot.sql` | `20261110182808_v31_billing_kot` |
+| `20261110174122_v31_operations.sql` | `20261110182820_v31_operations` |
+
+Use this mapping when comparing a target's history before a future migration. The source
+synchronization for Edge Function version 3 requires the Git update and its regression checks.
+
+## Ordered V3.1 migrations
 
 1. `20261110170915_v31_trusted_onboarding.sql`: privilege reduction, private platform allowlist,
    credential/provisioning state, access/limits, owner staff duties/assignments, platform account
@@ -35,7 +43,8 @@ there is no automatic currency conversion or historical money rewrite.
 Test the whole chain against a sanitized staging clone with Auth schema compatibility, not only
 a SQL editor session as `postgres`. Verify anonymous/authenticated/service-role behavior via the
 Data API. Check publication/RLS delivery, independent concurrent retries, deadlocks, request
-limits, backups and migration failure rollback. The Edge Function must be deployed separately.
+limits, backups and migration failure rollback. Edge Function version 3 is already active in the
+existing project. A separate environment needs the matching reviewed function and allowlist.
 
 ## Rollback
 

@@ -4,7 +4,8 @@
 
 The live project was re-inspected read-only on 10 November 2026. Both V3 migrations below are
 now deployed externally: the ordering RPC, helper ACL, service policies and catalog publication
-are present. The V3.1 migrations/Edge Function remain local only. See
+are present. A 15 November read-only recheck confirms all three V3.1 migrations and active
+`pilot-admin` version 3 with JWT verification. See
 [the V3.1 audit](V3_1_SECURITY_AUDIT.md) and [history/deployment mapping](V3_1_DATABASE_MIGRATIONS.md).
 The following sections describe the original V3 contracts:
 

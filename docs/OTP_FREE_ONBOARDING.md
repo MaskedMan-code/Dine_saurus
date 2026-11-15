@@ -1,7 +1,8 @@
 # OTP-free onboarding
 
 **V3.1 update:** the trusted Edge Function and server password gate described below are now
-implemented and locally tested, but not deployed. Use [V3.1 onboarding](V3_1_RESTAURANT_ONBOARDING.md)
+implemented. The V3.1 migrations and `pilot-admin` version 3 are confirmed deployed as of
+15 November 2026. Use [V3.1 onboarding](V3_1_RESTAURANT_ONBOARDING.md)
 and [deployment](V3_1_DEPLOYMENT.md) for the current workflow. The design section below is the
 historical V3 plan, not a claim that the new backend remains unimplemented.
 
@@ -40,7 +41,7 @@ Existing memberships and restaurant data are preserved.
 
 At the V3 cutoff the branch did not include the trusted backend or password gate. V3.1 now
 implements a temporary-credential workflow with manual approved delivery and a SQL gate;
-managed integration/deployment remains required. The following original design includes
+managed integration acceptance is tracked in the current guide. The following original design includes
 optional future invitation-token delivery; that invitation transport is not implemented.
 
 1. An independently authorized Dine_saurus platform administrator opens a protected server or

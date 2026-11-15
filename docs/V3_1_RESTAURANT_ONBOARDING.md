@@ -1,6 +1,7 @@
 # Trusted restaurant and staff onboarding
 
-Implemented locally; real Auth delivery/activation acceptance requires staging deployment.
+Read-only inspection on 15 November 2026 confirms the V3.1 migrations and active `pilot-admin`
+version 3. Regression coverage uses synthetic local accounts and mocked Auth responses.
 Normal operator login remains email/password without OTP. Customers remain OTP-free QR guests.
 
 ## Bootstrap a platform administrator
@@ -28,8 +29,9 @@ credentials and configure trial/access limits, suspension and billing/KOT entitl
    the response was lost, retry the original request; a completed retry does not reveal the old
    password. Use an authorized reset for a new credential.
 5. The owner signs in, verifies their current temporary password and sets a different password
-   of 12–128 characters. Auth policy may impose stronger requirements. The Edge Function revokes
-   existing sessions, releases the SQL gate and requires a fresh login. Older JWTs remain denied.
+   of 12–128 characters. Auth policy may impose stronger requirements. The Edge Function verifies
+   the current password and obtains a fresh session token. It revokes sessions globally using
+   that token before changing the password, completes SQL activation and requires a fresh login.
 6. The existing setup wizard creates the restaurant, initial location, area, tables and saved
    QR tokens once. Repeating setup is rejected. New tax/service defaults are zero; configure
    reviewed rates/settings before accepting live orders.
@@ -38,6 +40,19 @@ Temporary credentials expire after 24 hours and cannot perform protected operati
 Auth password update does not release the database gate. Expired/pending resets require the
 administrator. Existing-account attachment is deliberately not automated merely by matching
 email; shared identities need a reviewed platform process.
+
+## Recovery after an interrupted activation
+
+If Auth already accepted the new password while `must_change` remains true, sign in using that
+working password. Enter it in the current password, new password and confirmation fields.
+Version 3 verifies it through Auth, obtains a fresh session, revokes sessions globally and asks
+the service-only SQL function to complete the earlier change. SQL rejects activation when the
+stored fingerprint still matches the issued temporary credential.
+
+If session revocation fails, activation stops before the password update. If Auth rejects an
+update after revocation, sign in using the previous working password and retry. If SQL completion
+fails after Auth accepts an update, use the recovery steps above. Expired or locked credentials
+continue through the existing administrator reset process.
 
 ## Staff
 

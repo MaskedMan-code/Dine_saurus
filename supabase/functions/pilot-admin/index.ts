@@ -12,9 +12,16 @@ const handler = createPilotHandler({
       ...options,
       global: { headers: { Authorization: `Bearer ${token}` } },
     }),
-  allowedOrigins: (Deno.env.get('PILOT_ALLOWED_ORIGINS') || '')
-    .split(',')
-    .map((x) => x.trim())
-    .filter(Boolean),
+  // Exact local development origin. Production origins remain supplied by secret.
+  // JWT validation and SQL platform-admin authorization still apply to every action.
+  allowedOrigins: [
+    ...new Set([
+      ...(Deno.env.get('PILOT_ALLOWED_ORIGINS') || '')
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+      'http://localhost:3000',
+    ]),
+  ],
 });
 Deno.serve(handler);

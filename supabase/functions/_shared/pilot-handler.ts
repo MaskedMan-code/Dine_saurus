@@ -56,52 +56,68 @@ export function createPilotHandler({ service, createUserClient, allowedOrigins }
         if (
           typeof body.password !== 'string' ||
           body.password.length < 12 ||
-          body.password.length > 128
-        )
-          return respond({ error: 'Use a password of 12–128 characters.' }, 400);
-        if (
+          body.password.length > 128 ||
           typeof body.current_password !== 'string' ||
-          body.current_password.length > 128 ||
-          body.current_password === body.password
+          !body.current_password ||
+          body.current_password.length > 128
         )
-          return respond(
-            { error: 'Enter the current password and choose a different new password.' },
-            400,
-          );
+          return respond({ error: 'Use a current password and a password of 12–128 characters.' }, 400);
+
+        // The previously deployed flow changed Auth first, which invalidated the JWT
+        // that was subsequently used for global logout (403 session_not_found).
+        // Verify the password and use the FRESH reauthentication JWT for logout
+        // BEFORE changing Auth credentials or releasing the database gate.
         const reauthenticated = await userClient.auth.signInWithPassword({
           email: user.email!,
           password: body.current_password,
         });
-        if (reauthenticated.error || reauthenticated.data.user?.id !== user.id)
+        const freshToken = reauthenticated.data.session?.access_token;
+        if (
+          reauthenticated.error ||
+          reauthenticated.data.user?.id !== user.id ||
+          !freshToken
+        )
           return respond({ error: 'The current password was not verified.' }, 403);
-        const changed = await service.auth.admin.updateUserById(user.id, {
-          password: body.password,
-        });
-        if (changed.error)
-          return respond(
-            {
-              error:
-                'Auth did not confirm the new password. Check password requirements and retry.',
-            },
-            400,
-          );
-        const revoked = await service.auth.admin.signOut(token, 'global');
+
+        const revoked = await service.auth.admin.signOut(freshToken, 'global');
         if (revoked.error)
           return respond(
             {
               error:
-                'Password changed, but session revocation was not confirmed. Sign in with the new password and retry activation.',
+                'Session revocation was not confirmed. Your existing password is unchanged; sign in again and retry activation.',
             },
             503,
           );
+
+        // Recovery from the earlier bug: Auth already has a new password but
+        // must_change remained set. Submitting the currently WORKING password
+        // in all password fields requests activation without another rotation.
+        // The private stored hash must differ from the issued temp hash; the
+        // service-only SQL completion refuses unchanged temporary credentials.
+        const recovery = body.password === body.current_password;
+        if (!recovery) {
+          const changed = await service.auth.admin.updateUserById(user.id, {
+            password: body.password,
+          });
+          if (changed.error)
+            return respond(
+              {
+                error:
+                  'Auth did not confirm the new password. Your sessions were revoked; sign in with the previous password and retry.',
+              },
+              400,
+            );
+        }
+
         const activated = await service.rpc('pilot_complete_password_change', {
           p_user_id: user.id,
         });
         if (activated.error)
           return respond(
             {
-              error:
-                'Password changed; activation is still blocked. Sign in with the new password and ask your administrator to check provisioning.',
+              error: recovery
+                ? 'The password-change record was not confirmed. If this is the issued temporary password, sign in again and choose a different new password.'
+                : 'Password changed, but activation is still blocked. Sign in with the new password and ask your administrator to check provisioning.',
             },
             503,
           );

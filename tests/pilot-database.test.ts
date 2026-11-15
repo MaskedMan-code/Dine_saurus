@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { randomUUID as uuid } from 'node:crypto';
 import { beforeAll, afterAll, expect, test } from 'vitest';
+import { createPilotHandler } from '../supabase/functions/_shared/pilot-handler';
 let db: PGlite;
 const platform = uuid(),
   owner = uuid(),
@@ -185,6 +186,116 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.close();
 });
+
+test.each([
+  { alreadyChanged: false, recovery: false, expectedStatus: 200 },
+  { alreadyChanged: true, recovery: true, expectedStatus: 200 },
+  { alreadyChanged: false, recovery: true, expectedStatus: 503 },
+])(
+  'password activation and recovery enforce the real SQL fingerprint guard (%j)',
+  async ({ alreadyChanged, recovery, expectedStatus }) => {
+    const userId = uuid();
+    const originalPassword = 'issued-temporary-test-password';
+    const changedPassword = 'changed-private-test-password';
+    const currentPassword = alreadyChanged ? changedPassword : originalPassword;
+    await db.query('insert into auth.users(id,email,encrypted_password) values($1,$2,$3)', [
+      userId,
+      `${userId}@example.test`,
+      alreadyChanged ? 'changed-auth-hash' : 'issued-auth-hash',
+    ]);
+    await db.query(
+      "insert into private.operator_credentials(user_id,expires_at,password_fingerprint) values($1,now()+interval '24 hours',md5('issued-auth-hash'))",
+      [userId],
+    );
+    const bearer =
+      'header.' +
+      Buffer.from(JSON.stringify({ sub: userId, iat: Math.floor(Date.now() / 1000) })).toString(
+        'base64url',
+      ) +
+      '.signature';
+    const freshSession = 'synthetic-fresh-session';
+    let passwordUpdated = false;
+    const events: string[] = [];
+    const handler = createPilotHandler({
+      allowedOrigins: ['https://activation.example.test'],
+      createUserClient: () =>
+        ({
+          auth: {
+            getUser: async () => ({
+              data: { user: { id: userId, email: `${userId}@example.test` } },
+              error: null,
+            }),
+            signInWithPassword: async (credentials: { password: string }) => {
+              expect(credentials.password).toBe(currentPassword);
+              events.push('verify');
+              return {
+                data: { user: { id: userId }, session: { access_token: freshSession } },
+                error: null,
+              };
+            },
+          },
+          rpc: async () => ({
+            data: await as('authenticated', userId, () => rpc('pilot_operator_gate')),
+            error: null,
+          }),
+        }) as any,
+      service: {
+        auth: {
+          admin: {
+            signOut: async (jwt: string, scope: string) => {
+              expect(jwt).toBe(freshSession);
+              expect(scope).toBe('global');
+              expect(passwordUpdated).toBe(false);
+              events.push('revoke');
+              return { error: null };
+            },
+            updateUserById: async (id: string, update: { password: string }) => {
+              expect(id).toBe(userId);
+              expect(update.password).toBe(changedPassword);
+              passwordUpdated = true;
+              events.push('change');
+              await db.query(
+                "update auth.users set encrypted_password='changed-auth-hash' where id=$1",
+                [id],
+              );
+              return { error: null };
+            },
+          },
+        },
+        rpc: async (name: string, args: { p_user_id: string }) => {
+          expect(name).toBe('pilot_complete_password_change');
+          expect(args.p_user_id).toBe(userId);
+          events.push('complete');
+          try {
+            await as('service_role', null, () => rpc(name, [args.p_user_id]));
+            return { error: null };
+          } catch (error) {
+            return { error };
+          }
+        },
+      } as any,
+    });
+    const result = await handler(
+      new Request('https://backend.example.test', {
+        method: 'POST',
+        headers: { origin: 'https://activation.example.test', authorization: `Bearer ${bearer}` },
+        body: JSON.stringify({
+          action: 'change_password',
+          current_password: currentPassword,
+          password: recovery ? currentPassword : changedPassword,
+        }),
+      }),
+    );
+    expect(result.status).toBe(expectedStatus);
+    expect(events).toEqual(
+      recovery ? ['verify', 'revoke', 'complete'] : ['verify', 'revoke', 'change', 'complete'],
+    );
+    const gate = await as('authenticated', userId, () => rpc('pilot_operator_gate'));
+    expect(gate.must_change).toBe(expectedStatus !== 200);
+    if (expectedStatus !== 200)
+      expect((await result.json()).error).toMatch(/issued temporary password/);
+  },
+);
 
 test('server financial metrics distinguish ordered value, issued bills and recorded collections with honest empty history', async () => {
   const empty = await as('authenticated', outsider, () =>

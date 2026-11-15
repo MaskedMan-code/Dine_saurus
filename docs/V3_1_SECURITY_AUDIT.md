@@ -2,8 +2,11 @@
 
 Live inspection on 10 November 2026 was read-only. Both V3 migrations are deployed externally;
 their required RPC, grants, service policies and nine publication entries are present.
-The V3.1 SQL and Edge Function have not been deployed to production. Tests use synthetic local
-data. No production credentials, account records, orders or customer contacts were used in tests.
+Read-only verification on 15 November confirms all three V3.1 migrations and active Edge Function
+version 3 with gateway JWT verification. Its activation completion RPC allows service-role
+execution and denies anon/authenticated execution. The SQL fingerprint, expiry and lock guards
+are present. The table below preserves the original audit findings and responses. Regression
+tests use synthetic local data and mocked Auth responses.
 
 | Finding | Prepared/implemented response | Remaining verification |
 | --- | --- | --- |

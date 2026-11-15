@@ -16,7 +16,35 @@ npm.cmd exec --yes --package=deno@2.9.6 -- deno check --frozen --config supabase
 The Edge import and generated `deno.lock` pin Supabase JS 2.112.3. Deno type-checking and a local
 esbuild entry bundle passed; neither is a deployed Edge Function integration test.
 
-Actual final results on 10 November 2026:
+## Password activation synchronization on 15 November 2026
+
+The handler and entry point match the downloaded source of active `pilot-admin` version 3.
+Read-only inspection confirms gateway JWT verification and the service-only SQL completion
+function with fingerprint, expiry and lock guards. The deployed V3.1 migration versions are
+recorded in [the migration mapping](V3_1_DATABASE_MIGRATIONS.md).
+
+Added regressions verify current-password reauthentication, a fresh session token for global
+revocation before password rotation, recovery after Auth accepted a password, SQL denial of
+unchanged issued credentials, missing/wrong-user sessions, revocation/Auth/SQL failures, and
+expired/locked activation restrictions. Entry-point tests execute its bootstrap with synthetic
+environment values and check exact localhost/configured-origin CORS behavior and JWT-required
+requests. The bootstrap is transpiled to modern JavaScript, matching the deployed runtime.
+
+The local PostgreSQL cases connect the actual handler to the real completion RPC. Synthetic
+Auth hashes represent original and already-changed credentials. They verify both successful
+recovery and preservation of `must_change` when the original fingerprint still matches.
+Auth operations are mocked and production inspection is read-only.
+
+| Check | 15 November result |
+| --- | --- |
+| TypeScript and React hook lint | Passed |
+| Unit/component/local SQL/Edge contracts | 92 passed across nine files |
+| Browser suite | 76 passed across four viewport sizes in 159.6 seconds, zero failed/skipped/flaky tests |
+| Production build | Passed, existing 760.53 kB main-chunk warning |
+| Edge type check | Deno 2.9.6 frozen-lock check passed |
+| Source synchronization | Both Edge files exactly match the downloaded version 3 source |
+
+The following table preserves the initial release results from 10 November 2026.
 
 | Check | Result |
 | --- | --- |

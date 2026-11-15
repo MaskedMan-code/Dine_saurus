@@ -33,9 +33,12 @@ operation's new user; an unrelated existing email is never silently claimed. Com
 transactional and repeatable. Auth/database partial failures remain visibly unconfirmed.
 
 `private.operator_credentials` blocks protected SQL operations until password activation.
-The Edge Function verifies the current password, changes it, revokes Auth sessions globally,
-then releases the SQL gate after confirming the password fingerprint changed. Direct browser
-Auth password updates cannot release it. JWTs issued before activation fail the freshness gate;
+The deployed version 3 Edge Function verifies the current password, obtains a fresh session
+token, completes global session revocation and then changes the password. SQL completion
+confirms the password fingerprint changed before releasing the gate. Recovery uses the working
+password in all password fields and lets SQL verify an earlier completed Auth password change.
+The original temporary-password fingerprint must differ before activation succeeds.
+Direct browser Auth password updates still require trusted activation. JWTs issued before activation fail the freshness gate;
 the operator signs in again. Unused credentials expire after 24 hours. Legacy operators are
 preserved; this migration does not force an unreviewed reset of every existing account.
 

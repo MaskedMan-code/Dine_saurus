@@ -4,12 +4,14 @@ Existing React 19 / TypeScript / Vite / Tailwind restaurant application with Sup
 PostgreSQL, RLS, RPC ordering and Realtime. The V3 stabilization branch preserves the existing
 green, slate, terracotta and sage interface.
 
-**Release status: implemented locally; managed staging and operational approval required.**
+**Release status updated on 15 November 2026.**
 V3.1 adds trusted owner/staff provisioning, server-enforced password activation, billing/offline
 payment records, receipts, KOT, cashier reconciliation, server metrics, branding and schedules.
 Both V3 migrations are now deployed externally and their contracts were verified read-only.
-The three new V3.1 migrations and Edge Function have not been deployed. No production write,
-payment-provider activation or merge was performed. This is not a completed pilot certification.
+Read-only inspection confirms all three V3.1 migrations are deployed and `pilot-admin` version 3
+is active with JWT verification enabled. The source now matches its password activation and
+recovery workflow, including exact `http://localhost:3000` and configured origin support.
+Managed-service and operational acceptance evidence is tracked in the deployment/test guides.
 
 Start with [V3.1 architecture/status](docs/V3_1_ARCHITECTURE.md),
 [deployment](docs/V3_1_DEPLOYMENT.md) and [test results](docs/V3_1_TESTING.md).
